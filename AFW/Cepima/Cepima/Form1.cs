@@ -59,8 +59,6 @@ namespace Cepima
             }
 
             
-         
-
         }
 
         private async void CheckUpdate()
