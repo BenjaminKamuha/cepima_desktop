@@ -525,9 +525,9 @@ namespace Cepima
 
                     }),
 
-                    new MenuItem("  Bon de sortie",Properties.Resources.export_30px, async (s,ev) =>
+                    new MenuItem("  Paiement hospi",Properties.Resources.export_30px, async (s,ev) =>
                     {
-                        await AfficherUserControlAsync <MesUserCases.Comptabilité.Bon_de_sortie>();
+                        await AfficherUserControlAsync <MesUserCases.Comptabilité.Paiement_Hospitalisation>();
                     }),
                    
             };

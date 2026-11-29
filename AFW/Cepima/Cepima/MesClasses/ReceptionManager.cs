@@ -1269,130 +1269,68 @@ namespace Cepima.MesClasses
                 tr);
         }
 
+
         public static void AjouterLivreCaisse(
             decimal recette,
             decimal depense,
             string provenance,
             string description,
             MySqlConnection con,
-            MySqlTransaction tr
-            
-            )
+            MySqlTransaction tr)
         {
-            try
+            decimal ancienSolde = 0;
+
+            string querySolde = @"
+        SELECT solde
+        FROM livre_caisse
+        WHERE provenance = @provenance
+        ORDER BY date DESC
+        LIMIT 1";
+
+            using (MySqlCommand cmd = new MySqlCommand(querySolde, con, tr))
             {
-                // =====================================================
-                // 1. Récupérer le dernier solde de la caisse
-                // =====================================================
+                cmd.Parameters.AddWithValue("@provenance", provenance);
 
-                decimal ancienSolde = 0;
+                object resultat = cmd.ExecuteScalar();
 
-                string querySolde = @"
-            SELECT solde
-            FROM livre_caisse
-            WHERE provenance = @provenance
-            ORDER BY date DESC
-            LIMIT 1";
-
-
-
-
-                using (MySqlCommand cmd = new MySqlCommand(querySolde, con, tr))
-                {
-                    cmd.Parameters.AddWithValue("@provenance", provenance);
-
-                    using (MySqlDataReader reader = cmd.ExecuteReader())
-                    {
-                        if (reader.Read())
-                        {
-                            if (reader["solde"] != DBNull.Value)
-                            {
-                                ancienSolde = Convert.ToDecimal(reader["solde"]);
-                            }
-                        }
-                    }
-                }
-                
-
-
-
-                // =====================================================
-                // 2. Calculer le nouveau solde
-                // =====================================================
-
-                decimal nouveauSolde =
-                    ancienSolde + recette - depense;
-
-
-                // =====================================================
-                // 3. Insérer le mouvement dans livre_caisse
-                // =====================================================
-
-                string query = @"
-            INSERT INTO livre_caisse
-            (
-                date,
-                recette,
-                depasse,
-                solde,
-                provenance,
-                description
-            )
-            VALUES
-            (
-                CURDATE(),
-                @recette,
-                @depasse,
-                @solde,
-                @provenance,
-                @description
-            )";
-
-                MesClasses.ManagerClasse.request_params.Clear();
-
-
-                MesClasses.ManagerClasse.request_params.Add(
-                    "@recette",
-                    recette.ToString()
-                );
-
-                MesClasses.ManagerClasse.request_params.Add(
-                    "@depasse",
-                    depense.ToString()
-                );
-
-                MesClasses.ManagerClasse.request_params.Add(
-                    "@solde",
-                    nouveauSolde.ToString()
-                );
-
-                MesClasses.ManagerClasse.request_params.Add(
-                    "@provenance",
-                    provenance
-                );
-
-                MesClasses.ManagerClasse.request_params.Add(
-                    "@description",
-                    description
-                );
-
-                MesClasses.ManagerClasse.CRUD(
-                    query,
-                    MesClasses.ManagerClasse.request_params,
-                    false
-                );
+                if (resultat != null && resultat != DBNull.Value)
+                    ancienSolde = Convert.ToDecimal(resultat);
             }
-            catch (MySqlException ex)
+
+            decimal nouveauSolde = ancienSolde + recette - depense;
+
+            string query = @"
+        INSERT INTO livre_caisse
+        (
+            date,
+            recette,
+            depasse,
+            solde,
+            provenance,
+            description
+        )
+        VALUES
+        (
+            CURDATE(),
+            @recette,
+            @depasse,
+            @solde,
+            @provenance,
+            @description
+        )";
+
+            using (MySqlCommand cmd = new MySqlCommand(query, con, tr))
             {
-                MessageBox.Show(
-                    "Erreur lors de l'enregistrement dans le livre de caisse :\n\n" +
-                    ex.Message,
-                    "Erreur",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error
-                );
+                cmd.Parameters.AddWithValue("@recette", recette);
+                cmd.Parameters.AddWithValue("@depasse", depense);
+                cmd.Parameters.AddWithValue("@solde", nouveauSolde);
+                cmd.Parameters.AddWithValue("@provenance", provenance);
+                cmd.Parameters.AddWithValue("@description", description);
+
+                cmd.ExecuteNonQuery();
             }
         }
+
 
         public static int PayerPrestation(
     int idFacture,

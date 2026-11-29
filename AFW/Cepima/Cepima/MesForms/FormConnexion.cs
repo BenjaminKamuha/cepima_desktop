@@ -22,9 +22,9 @@ namespace Cepima.MesForms
         {
             InitializeComponent();
 
-            sessionPath = Path.Combine(
-                Application.StartupPath,
-                "session.dat");
+            //sessionPath = Path.Combine(
+            //    Application.StartupPath,
+            //    "session.dat");
 
             tb_username.Text = "admin";
             tb_password.Text = "admin12";
