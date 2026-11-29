@@ -413,6 +413,7 @@ MesClasses.ManagerClasse.CustomLabel(
             bt_select.Click += delegate
             {
                 PaiementForm.ID_PATIENT = Convert.ToInt32(idPatient);
+                PaiementForm.PAN_FORM.Enabled = true;
                 PaiementForm.ChargerPatients();
                 this.Close();
             };
@@ -588,6 +589,12 @@ MesClasses.ManagerClasse.CustomLabel(
             };
 
             return carte;
+        }
+
+        private void tb_search_demande_TextChanged_1(object sender, EventArgs e)
+        {
+            searchTimer.Stop();
+            searchTimer.Start();
         }
 
     }

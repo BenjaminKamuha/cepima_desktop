@@ -295,7 +295,7 @@ namespace Cepima.Services
                         "\"message\":\"Agent non reconnu\"}");
 
                     ShowUnknownAgentDialogOnUIThread();
-                    
+
                     return;
                 }
 
@@ -385,120 +385,102 @@ namespace Cepima.Services
         // DEMARRER ENROLEMENT ESP32
         // ========================================================
 
-        public static async Task<bool>
-            StartFingerprintEnrollment(
-                int fingerprintId)
+        public static Task<bool> StartFingerprintEnrollment(int fingerprintId)
         {
+            return StartFingerprintRequest(fingerprintId, "enroll");
+        }
+
+        // Remplacement d'une empreinte déjà présente dans le R307.
+
+        // ========================================================
+        // DEMARRER ENROLEMENT / REMPLACEMENT ESP32
+        // ========================================================
+
+
+        // Remplacement : utilise la route spécifique.
+        public static Task<bool> StartFingerprintReplacement(int fingerprintId)
+        {
+            return StartFingerprintRequest(fingerprintId, "replace");
+        }
+
+        private static async Task<bool> StartFingerprintRequest(
+            int fingerprintId,
+            string operation)
+        {
+            if (fingerprintId <= 0)
+                return false;
+
             try
             {
-                string url =
-                    ESP32_BASE_URL +
-                    "/api/fingerprint/enroll";
+                string endpoint;
+
+                if (operation == "replace")
+                    endpoint = "/api/fingerprint/replace";
+                else
+                    endpoint = "/api/fingerprint/enroll";
+
+                string url = ESP32_BASE_URL + endpoint;
 
                 string json =
                     "{\"fingerprint_id\":" +
                     fingerprintId +
                     "}";
 
-                Console.WriteLine();
+                Console.WriteLine("================================");
                 Console.WriteLine(
-                    "================================");
-                Console.WriteLine(
-                    "ENVOI ENROLEMENT ESP32");
-                Console.WriteLine(
-                    "================================");
+                    operation == "replace"
+                    ? "DEMANDE DE REMPLACEMENT"
+                    : "DEMANDE D'ENROLEMENT");
+                Console.WriteLine("================================");
 
-                Console.WriteLine(
-                    "URL : " +
-                    url);
-
-                Console.WriteLine(
-                    "JSON : " +
-                    json);
+                Console.WriteLine("URL : " + url);
+                Console.WriteLine("JSON : " + json);
 
                 HttpWebRequest request =
-                    (HttpWebRequest)
-                    WebRequest.Create(url);
+                    (HttpWebRequest)WebRequest.Create(url);
 
-                request.Method =
-                    "POST";
+                request.Method = "POST";
+                request.ContentType = "application/json";
+                request.Timeout = 5000;
+                request.ReadWriteTimeout = 5000;
 
-                request.ContentType =
-                    "application/json";
+                byte[] data = Encoding.UTF8.GetBytes(json);
 
-                request.Timeout =
-                    5000;
+                request.ContentLength = data.Length;
 
-                request.ReadWriteTimeout =
-                    5000;
-
-                byte[] data =
-                    Encoding.UTF8.GetBytes(
-                        json);
-
-                request.ContentLength =
-                    data.Length;
-
-                using (
-                    Stream stream =
-                    await request
-                    .GetRequestStreamAsync())
+                using (Stream stream = await request.GetRequestStreamAsync())
                 {
-                    await stream.WriteAsync(
-                        data,
-                        0,
-                        data.Length);
+                    await stream.WriteAsync(data, 0, data.Length);
                 }
 
-                using (
-                    HttpWebResponse response =
-                    (HttpWebResponse)
-                    await request
-                    .GetResponseAsync())
+                using (HttpWebResponse response =
+                    (HttpWebResponse)await request.GetResponseAsync())
                 {
-                    string responseBody =
-                        ReadHttpResponse(
-                            response);
+                    string responseBody = ReadHttpResponse(response);
 
                     Console.WriteLine(
-                        "HTTP ESP32 : " +
-                        (int)
-                        response.StatusCode);
+                        "HTTP ESP32 : " + (int)response.StatusCode);
 
-                    Console.WriteLine(
-                        "ESP32 : " +
-                        responseBody);
+                    Console.WriteLine("Réponse ESP32 : " + responseBody);
 
                     return
-                        response.StatusCode ==
-                        HttpStatusCode.OK ||
-                        response.StatusCode ==
-                        HttpStatusCode.Accepted;
+                        response.StatusCode == HttpStatusCode.OK ||
+                        response.StatusCode == HttpStatusCode.Accepted;
                 }
             }
             catch (WebException ex)
             {
-                string message =
-                    ex.Message;
+                string message = ex.Message;
 
                 if (ex.Response != null)
                 {
                     try
                     {
-                        using (
-                            HttpWebResponse response =
-                            (HttpWebResponse)
-                            ex.Response)
+                        using (HttpWebResponse response =
+                            (HttpWebResponse)ex.Response)
                         {
-                            message +=
-                                "\nHTTP : " +
-                                (int)
-                                response.StatusCode;
-
-                            message +=
-                                "\n" +
-                                ReadHttpResponse(
-                                    response);
+                            message += "\nHTTP : " + (int)response.StatusCode;
+                            message += "\n" + ReadHttpResponse(response);
                         }
                     }
                     catch
@@ -506,21 +488,19 @@ namespace Cepima.Services
                     }
                 }
 
-                Console.WriteLine(
-                    "Erreur ESP32 : " +
-                    message);
+                Console.WriteLine("Erreur ESP32 : " + message);
 
                 return false;
             }
             catch (Exception ex)
             {
                 Console.WriteLine(
-                    "Erreur envoi ESP32 : " +
-                    ex.Message);
+                    "Erreur envoi ESP32 : " + ex.Message);
 
                 return false;
             }
         }
+
 
 
         // ========================================================
@@ -538,133 +518,105 @@ namespace Cepima.Services
         //
         // ========================================================
 
-        public static async Task<string>
-            WaitEnrollmentResult(
-                int fingerprintId)
+
+        // ========================================================
+        // ATTENDRE RESULTAT ENROLEMENT / REMPLACEMENT
+        // ========================================================
+
+        public static async Task<string> WaitEnrollmentResult(
+            int fingerprintId,
+            string expectedOperation = "enroll")
         {
             string url =
                 ESP32_BASE_URL +
                 "/api/fingerprint/status";
 
-            Console.WriteLine();
-            Console.WriteLine(
-                "================================");
-            Console.WriteLine(
-                "ATTENTE RESULTAT ENROLEMENT");
-            Console.WriteLine(
-                "================================");
+            Console.WriteLine("================================");
+            Console.WriteLine("ATTENTE RESULTAT R307");
+            Console.WriteLine("================================");
 
-            Console.WriteLine(
-                "Fingerprint ID : " +
-                fingerprintId);
+            Console.WriteLine("Fingerprint ID : " + fingerprintId);
+            Console.WriteLine("Operation : " + expectedOperation);
 
-            Console.WriteLine(
-                "URL : " +
-                url);
-
-            // 5 minutes maximum
+            // 5 minutes maximum.
             for (int i = 0; i < 300; i++)
             {
                 try
                 {
                     HttpWebRequest request =
-                        (HttpWebRequest)
-                        WebRequest.Create(url);
+                        (HttpWebRequest)WebRequest.Create(url);
 
-                    request.Method =
-                        "GET";
+                    request.Method = "GET";
+                    request.Timeout = 3000;
+                    request.ReadWriteTimeout = 3000;
 
-                    request.Timeout =
-                        3000;
-
-                    request.ReadWriteTimeout =
-                        3000;
-
-                    using (
-                        HttpWebResponse response =
-                        (HttpWebResponse)
-                        await request
-                        .GetResponseAsync())
+                    using (HttpWebResponse response =
+                        (HttpWebResponse)await request.GetResponseAsync())
                     {
-                        string body =
-                            ReadHttpResponse(
-                                response);
+                        string body = ReadHttpResponse(response);
 
-                        Console.WriteLine(
-                            "STATUS ESP32 : " +
-                            body);
+                        Console.WriteLine("STATUS ESP32 : " + body);
 
-                        if (
-                            string.IsNullOrWhiteSpace(
-                                body))
-                        {
-                            Console.WriteLine(
-                                "STATUS ESP32 VIDE");
-                        }
-                        else
+                        if (!string.IsNullOrWhiteSpace(body))
                         {
                             string status =
-                                GetJsonString(
-                                    body,
-                                    "enroll_status");
+                                GetJsonString(body, "enroll_status");
+
+                            string returnedOperation =
+                                GetJsonString(body, "operation");
 
                             int returnedId =
-                                GetIntJson(
-                                    body,
-                                    "fingerprint_id");
+                                GetIntJson(body, "fingerprint_id");
 
                             string message =
-                                GetJsonString(
-                                    body,
-                                    "message");
+                                GetJsonString(body, "message");
 
-                            Console.WriteLine(
-                                "Etat enrôlement : " +
-                                status);
+                            Console.WriteLine("Etat : " + status);
+                            Console.WriteLine("ID : " + returnedId);
+                            Console.WriteLine("Operation reçue : " + returnedOperation);
+                            Console.WriteLine("Message : " + message);
 
-                            Console.WriteLine(
-                                "ID ESP32 : " +
-                                returnedId);
-
-                            Console.WriteLine(
-                                "Message ESP32 : " +
-                                message);
-
-                            // --------------------------------
-                            // SUCCES
-                            // --------------------------------
-
-                            if (
-                                status.Equals(
-                                    "success",
-                                    StringComparison.OrdinalIgnoreCase))
+                            // Vérifier que le résultat concerne le bon ID.
+                            if (returnedId != fingerprintId)
                             {
-                                if (
-                                    returnedId == 0 ||
-                                    returnedId ==
-                                    fingerprintId)
-                                {
-                                    Console.WriteLine(
-                                        "ENROLEMENT TERMINE AVEC SUCCES");
-
-                                    return "success";
-                                }
+                                await Task.Delay(1000);
+                                continue;
                             }
 
-                            // --------------------------------
-                            // ERREUR
-                            // --------------------------------
-
-                            if (
-                                status.Equals(
-                                    "error",
+                            // Si le firmware fournit operation,
+                            // vérifier sa cohérence.
+                            // S'il ne fournit pas ce champ, continuer.
+                            if (!string.IsNullOrEmpty(returnedOperation) &&
+                                !returnedOperation.Equals(
+                                    expectedOperation,
                                     StringComparison.OrdinalIgnoreCase))
                             {
-                                Console.WriteLine(
-                                    "ERREUR ENROLEMENT : " +
-                                    message);
+                                await Task.Delay(1000);
+                                continue;
+                            }
 
-                                return "error";
+                            // SUCCES
+                            if (status.Equals(
+                                "success",
+                                StringComparison.OrdinalIgnoreCase))
+                            {
+                                Console.WriteLine(
+                                    "OPERATION TERMINEE AVEC SUCCES");
+
+                                return "success";
+                            }
+
+                            // ERREUR
+                            if (status.Equals(
+                                "error",
+                                StringComparison.OrdinalIgnoreCase))
+                            {
+                                Console.WriteLine(
+                                    "ERREUR R307 : " + message);
+
+                                return string.IsNullOrEmpty(message)
+                                    ? "error"
+                                    : message;
                             }
                         }
                     }
@@ -672,21 +624,18 @@ namespace Cepima.Services
                 catch (WebException ex)
                 {
                     Console.WriteLine(
-                        "Erreur HTTP status : " +
-                        ex.Message);
+                        "Erreur HTTP status : " + ex.Message);
                 }
                 catch (Exception ex)
                 {
                     Console.WriteLine(
-                        "Erreur status : " +
-                        ex.Message);
+                        "Erreur lecture status : " + ex.Message);
                 }
 
                 await Task.Delay(1000);
             }
 
-            Console.WriteLine(
-                "TIMEOUT ENROLEMENT");
+            Console.WriteLine("TIMEOUT R307");
 
             return "timeout";
         }
@@ -878,7 +827,7 @@ namespace Cepima.Services
                                 "\"message\":\"Agent non trouvé\"}");
                             MessageBox.Show("Empreinte reconnue mais Agent non trouvé.");
                             ShowUnknownAgentDialogOnUIThread();
-                            
+
                             return;
                         }
 
